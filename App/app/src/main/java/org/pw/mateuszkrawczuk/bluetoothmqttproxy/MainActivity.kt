@@ -17,15 +17,17 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
 import dagger.hilt.android.AndroidEntryPoint
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.model.BluetoothDevice
+import org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.MqttConfigScreen
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.theme.BluetoothMQTTProxyTheme
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.viewmodel.MainActivityViewModel
+import org.pw.mateuszkrawczuk.bluetoothmqttproxy.viewmodel.MqttConfigViewModel
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -33,6 +35,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var viewModel: MainActivityViewModel
+    
+    @Inject
+    lateinit var mqttConfigViewModel: MqttConfigViewModel
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -43,7 +48,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    Sample(viewModel)
+                    Sample(viewModel, mqttConfigViewModel)
                 }
             }
         }
@@ -60,7 +65,17 @@ class MainActivity : ComponentActivity() {
  */
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-private fun Sample(viewModel: MainActivityViewModel) {
+private fun Sample(mainViewModel: MainActivityViewModel, mqttConfigViewModel: MqttConfigViewModel) {
+    var showMqttConfig by remember { mutableStateOf(false) }
+    
+    if (showMqttConfig) {
+        MqttConfigScreen(
+            viewModel = mqttConfigViewModel,
+            onBackClick = { showMqttConfig = false }
+        )
+        return
+    }
+    
     val permissions = mutableListOf(
         android.Manifest.permission.ACCESS_COARSE_LOCATION,
         android.Manifest.permission.ACCESS_FINE_LOCATION
@@ -81,21 +96,24 @@ private fun Sample(viewModel: MainActivityViewModel) {
                 .verticalScroll(rememberScrollState())
         ) {
             Text("Thanks! I can access your exact location.")
-            Text("Devices found: ${viewModel.deviceList.size}")
-            Button(onClick = { viewModel.scan() }) {
+            Text("Devices found: ${mainViewModel.deviceList.size}")
+            Button(onClick = { mainViewModel.scan() }) {
                 Text("Scan")
 
             }
-            Button(onClick = { viewModel.cleanDeviceList() }) {
+            Button(onClick = { mainViewModel.cleanDeviceList() }) {
                 Text("Clean")
             }
-            if (viewModel.deviceList.isEmpty()) {
+            Button(onClick = { showMqttConfig = true }) {
+                Text("Konfiguracja MQTT")
+            }
+            if (mainViewModel.deviceList.isEmpty()) {
                 Text("No devices found")
             } else {
-                DeviceList(viewModel)
+                DeviceList(mainViewModel)
             }
 
-            Text("Scanning for: ${viewModel.scanCounter.value} seconds")
+            Text("Scanning for: ${mainViewModel.scanCounter.value} seconds")
 
         }
 
