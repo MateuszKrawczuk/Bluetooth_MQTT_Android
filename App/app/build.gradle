@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.jetbrainsKotlinAndroid)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.compose.compiler)
 }
 
 android {
@@ -39,9 +40,6 @@ android {
     buildFeatures {
         compose true
     }
-    composeOptions {
-        kotlinCompilerExtensionVersion '1.5.10'
-    }
     packaging {
         resources.excludes.add('/META-INF/{AL2.0,LGPL2.1}')
     }
@@ -69,7 +67,7 @@ dependencies {
     implementation libs.paho.client
     implementation libs.paho.service
     implementation libs.rxAndroidBLE
-    implementation "androidx.datastore:datastore-preferences:1.0.0"
+    implementation libs.androidx.datastore.preferences
 
     testImplementation libs.junit
     androidTestImplementation libs.androidx.junit
