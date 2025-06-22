@@ -218,11 +218,6 @@ private fun SavedDeviceCard(
                     
                     if (device.rssi != null) {
                         SignalStrengthIndicator(rssi = device.rssi)
-                        Text(
-                            text = "${device.rssi} dBm",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
             }
