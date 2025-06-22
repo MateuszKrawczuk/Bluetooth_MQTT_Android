@@ -28,6 +28,7 @@ import org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.MqttConfigScreen
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.StartScreen
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.PermissionsScreen
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.DeviceScannerScreen
+import org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.SavedDevicesScreen
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.theme.BluetoothMQTTProxyTheme
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.viewmodel.MainActivityViewModel
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.viewmodel.MqttConfigViewModel
@@ -97,6 +98,13 @@ private fun Sample(mainViewModel: MainActivityViewModel, mqttConfigViewModel: Mq
                 },
                 onNavigateToMqttConfig = {
                     currentScreen = "mqtt_config"
+                },
+                onNavigateToSavedDevices = {
+                    if (locationPermissionsState.allPermissionsGranted) {
+                        currentScreen = "saved_devices"
+                    } else {
+                        currentScreen = "permissions"
+                    }
                 }
             )
         }
@@ -122,6 +130,14 @@ private fun Sample(mainViewModel: MainActivityViewModel, mqttConfigViewModel: Mq
             MqttConfigScreen(
                 viewModel = mqttConfigViewModel,
                 onBackClick = { currentScreen = "start" }
+            )
+        }
+        
+        "saved_devices" -> {
+            SavedDevicesScreen(
+                viewModel = mainViewModel,
+                onBackClick = { currentScreen = "start" },
+                onNavigateToDeviceScanner = { currentScreen = "scanner" }
             )
         }
     }

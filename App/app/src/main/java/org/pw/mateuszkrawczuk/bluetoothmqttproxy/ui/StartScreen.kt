@@ -11,7 +11,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun StartScreen(
     onNavigateToDeviceScanner: () -> Unit,
-    onNavigateToMqttConfig: () -> Unit
+    onNavigateToMqttConfig: () -> Unit,
+    onNavigateToSavedDevices: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -44,6 +45,17 @@ fun StartScreen(
                 .height(56.dp)
         ) {
             Text("Skanuj urządzenia Bluetooth")
+        }
+        
+        Spacer(modifier = Modifier.height(16.dp))
+        
+        OutlinedButton(
+            onClick = onNavigateToSavedDevices,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+        ) {
+            Text("Zapisane urządzenia")
         }
         
         Spacer(modifier = Modifier.height(16.dp))

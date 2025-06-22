@@ -66,4 +66,13 @@ class MqttConfigDataStore @Inject constructor(
             preferences[SELECTED_DEVICES_KEY] = selectedAddresses
         }
     }
+    
+    suspend fun removeSelectedDevice(device: BluetoothDevice) {
+        context.dataStore.edit { preferences ->
+            val currentDevices = preferences[SELECTED_DEVICES_KEY] ?: emptySet()
+            val deviceKey = "${device.name}|${device.address}"
+            val updatedDevices = currentDevices - deviceKey
+            preferences[SELECTED_DEVICES_KEY] = updatedDevices
+        }
+    }
 }

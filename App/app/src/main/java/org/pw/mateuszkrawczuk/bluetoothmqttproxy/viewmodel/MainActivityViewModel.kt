@@ -9,7 +9,11 @@ import androidx.lifecycle.viewModelScope
 import com.polidea.rxandroidble3.RxBleClient
 import com.polidea.rxandroidble3.scan.ScanFilter
 import com.polidea.rxandroidble3.scan.ScanSettings
+import io.reactivex.rxjava3.disposables.Disposable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -28,6 +32,15 @@ class MainActivityViewModel @Inject constructor (
     val scanCounter = mutableStateOf(0)
     val isSavingDevices = mutableStateOf(false)
     val saveDevicesSuccess = mutableStateOf(false)
+    val isDetecting = mutableStateOf(false)
+    
+    private val _savedDevices = MutableStateFlow<List<BluetoothDevice>>(emptyList())
+    val savedDevices: StateFlow<List<BluetoothDevice>> = _savedDevices.asStateFlow()
+    
+    private val _detectedDevices = MutableStateFlow<Set<String>>(emptySet())
+    val detectedDevices: StateFlow<Set<String>> = _detectedDevices.asStateFlow()
+    
+    private var detectionDisposable: Disposable? = null
 
     init {
         loadSelectedDevices()
@@ -43,6 +56,18 @@ class MainActivityViewModel @Inject constructor (
                 }
                 deviceList.clear()
                 deviceList.addAll(updatedDevices)
+                
+                // Update saved devices list
+                val savedDevicesList = selectedAddresses.map { deviceKey ->
+                    val parts = deviceKey.split("|")
+                    if (parts.size == 2) {
+                        BluetoothDevice(name = parts[0], address = parts[1], isSelected = true)
+                    } else {
+                        BluetoothDevice(name = "Unknown", address = deviceKey, isSelected = true)
+                    }
+                }
+                _savedDevices.value = savedDevicesList
+                
                 Timber.d("Loaded selected devices: $selectedAddresses")
             }
             .launchIn(viewModelScope)
@@ -90,6 +115,72 @@ class MainActivityViewModel @Inject constructor (
 
     fun cleanDeviceList() {
         deviceList.clear()
+    }
+    
+    fun startDetection() {
+        if (isDetecting.value) return
+        
+        viewModelScope.launch {
+            try {
+                isDetecting.value = true
+                _detectedDevices.value = emptySet()
+                
+                val scanSettings = ScanSettings.Builder()
+                    .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                    .build()
+                val scanFilter: ScanFilter = ScanFilter.Builder().build()
+                
+                detectionDisposable = rxBleClient.scanBleDevices(scanSettings, scanFilter)
+                    .subscribe(
+                        { scanResult ->
+                            val detectedAddress = scanResult.bleDevice.macAddress
+                            val currentDetected = _detectedDevices.value.toMutableSet()
+                            currentDetected.add(detectedAddress)
+                            _detectedDevices.value = currentDetected
+                            
+                            Timber.d("Detected device: $detectedAddress")
+                        },
+                        { throwable ->
+                            Timber.e(throwable, "Detection error")
+                            isDetecting.value = false
+                        }
+                    )
+                
+                Timber.d("Started device detection")
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to start detection")
+                isDetecting.value = false
+            }
+        }
+    }
+    
+    fun stopDetection() {
+        detectionDisposable?.dispose()
+        detectionDisposable = null
+        isDetecting.value = false
+        Timber.d("Stopped device detection")
+    }
+    
+    fun removeSavedDevice(device: BluetoothDevice) {
+        viewModelScope.launch {
+            try {
+                val currentSaved = _savedDevices.value.toMutableList()
+                currentSaved.remove(device)
+                _savedDevices.value = currentSaved
+                
+                // Update datastore
+                mqttConfigDataStore.saveSelectedDevices(currentSaved)
+                
+                Timber.d("Removed saved device: ${device.address}")
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to remove saved device")
+            }
+        }
+    }
+    
+    override fun onCleared() {
+        super.onCleared()
+        stopDetection()
     }
 
     /**
