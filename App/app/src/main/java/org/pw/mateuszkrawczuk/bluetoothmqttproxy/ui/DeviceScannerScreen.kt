@@ -16,7 +16,8 @@ import org.pw.mateuszkrawczuk.bluetoothmqttproxy.viewmodel.MainActivityViewModel
 fun DeviceScannerScreen(
     viewModel: MainActivityViewModel,
     onBackClick: () -> Unit,
-    onNavigateToMqttConfig: () -> Unit
+    onNavigateToMqttConfig: () -> Unit,
+    onShowDeviceDetails: (BluetoothDevice) -> Unit = {}
 ) {
     // Automatyczne skanowanie przez 5 sekund przy pierwszym otwarciu ekranu
     LaunchedEffect(Unit) {
@@ -158,7 +159,10 @@ fun DeviceScannerScreen(
                         modifier = Modifier.padding(vertical = 16.dp)
                     )
                 } else {
-                    DeviceList(viewModel)
+                    DeviceList(
+                        viewModel = viewModel,
+                        onShowDetails = onShowDeviceDetails
+                    )
                 }
             }
         }
@@ -185,14 +189,18 @@ fun DeviceScannerScreen(
 }
 
 @Composable
-private fun DeviceList(viewModel: MainActivityViewModel) {
+private fun DeviceList(
+    viewModel: MainActivityViewModel,
+    onShowDetails: (BluetoothDevice) -> Unit
+) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         viewModel.deviceList.forEach { device ->
             BleDeviceCard(
                 device = device,
-                onSelectionToggle = { viewModel.toggleDeviceSelection(device) }
+                onSelectionToggle = { viewModel.toggleDeviceSelection(device) },
+                onShowDetails = onShowDetails
             )
         }
     }
@@ -201,7 +209,8 @@ private fun DeviceList(viewModel: MainActivityViewModel) {
 @Composable
 private fun BleDeviceCard(
     device: BluetoothDevice,
-    onSelectionToggle: () -> Unit
+    onSelectionToggle: () -> Unit,
+    onShowDetails: (BluetoothDevice) -> Unit = {}
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -213,36 +222,50 @@ private fun BleDeviceCard(
                 MaterialTheme.colorScheme.surfaceVariant,
         )
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(12.dp)
         ) {
-            Column(
-                modifier = Modifier.weight(1f)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Nazwa: ${device.name}",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    text = "Adres: ${device.address}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "Nazwa: ${device.name}",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = "Adres: ${device.address}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    
+                    // Informacje o sile sygnału
+                    SignalStrengthIndicator(
+                        rssi = device.rssi,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
                 
-                // Informacje o sile sygnału
-                SignalStrengthIndicator(
-                    rssi = device.rssi,
-                    modifier = Modifier.padding(top = 4.dp)
+                Checkbox(
+                    checked = device.isSelected,
+                    onCheckedChange = { onSelectionToggle() }
                 )
             }
             
-            Checkbox(
-                checked = device.isSelected,
-                onCheckedChange = { onSelectionToggle() }
-            )
+            // Przycisk szczegółów
+            OutlinedButton(
+                onClick = { onShowDetails(device) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+            ) {
+                Text("Szczegóły")
+            }
         }
     }
 }

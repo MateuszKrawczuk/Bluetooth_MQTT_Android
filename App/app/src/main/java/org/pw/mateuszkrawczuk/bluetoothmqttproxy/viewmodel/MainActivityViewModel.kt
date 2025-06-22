@@ -253,6 +253,60 @@ class MainActivityViewModel @Inject constructor (
         }
     }
     
+    fun refreshDeviceInfo(deviceAddress: String) {
+        viewModelScope.launch {
+            try {
+                val scanSettings = ScanSettings.Builder()
+                    .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                    .build()
+                val scanFilter: ScanFilter = ScanFilter.Builder().build()
+                
+                val scanSubscription = rxBleClient.scanBleDevices(scanSettings, scanFilter)
+                
+                val result = scanSubscription.subscribe(
+                    { scanResult ->
+                        if (scanResult.bleDevice.macAddress == deviceAddress) {
+                            val updatedDevice = BluetoothDevice(
+                                name = scanResult.bleDevice.name ?: "Unknown",
+                                address = scanResult.bleDevice.macAddress,
+                                rssi = scanResult.rssi,
+                                txPowerLevel = scanResult.scanRecord?.txPowerLevel,
+                                services = scanResult.scanRecord?.serviceUuids?.map { it.toString() } ?: emptyList(),
+                                manufacturerData = scanResult.scanRecord?.manufacturerSpecificData?.let { data ->
+                                    if (data.size() > 0) {
+                                        data.keyAt(0).toString() + ": " + data.valueAt(0).joinToString(" ") { "%02x".format(it) }
+                                    } else null
+                                }
+                            )
+                            
+                            val existingDeviceIndex = deviceList.indexOfFirst { it.address == deviceAddress }
+                            if (existingDeviceIndex != -1) {
+                                val existingDevice = deviceList[existingDeviceIndex]
+                                deviceList[existingDeviceIndex] = existingDevice.copy(
+                                    name = if (existingDevice.name == "Unknown" && updatedDevice.name != "Unknown") 
+                                        updatedDevice.name else existingDevice.name,
+                                    rssi = updatedDevice.rssi,
+                                    txPowerLevel = updatedDevice.txPowerLevel,
+                                    services = updatedDevice.services,
+                                    manufacturerData = updatedDevice.manufacturerData
+                                )
+                            }
+                        }
+                    },
+                    { throwable ->
+                        Timber.e(throwable, "Device refresh error")
+                    }
+                )
+                
+                // Skanuj przez 1 sekundę
+                delay(1000)
+                result.dispose()
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to refresh device info")
+            }
+        }
+    }
+    
     override fun onCleared() {
         super.onCleared()
         stopDetection()
