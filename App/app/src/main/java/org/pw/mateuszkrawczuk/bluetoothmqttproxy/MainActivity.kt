@@ -50,6 +50,13 @@ class MainActivity : ComponentActivity() {
 }
 
 
+/**
+ * Composable function that displays the main UI of the application.
+ * It handles permission requests for location and Bluetooth, and displays
+ * a list of discovered Bluetooth devices.
+ *
+ * @param viewModel The [MainActivityViewModel] used to manage the UI state and data.
+ */
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
 private fun Sample(viewModel: MainActivityViewModel) {
@@ -123,6 +130,15 @@ private fun Sample(viewModel: MainActivityViewModel) {
     }
 }
 
+/**
+ * Displays a list of Bluetooth devices.
+ *
+ * This composable function takes a [MainActivityViewModel] as input and iterates
+ * through the `deviceList` within the view model. For each [BluetoothDevice] in the list,
+ * it renders a [BleDevice] composable and adds a [Spacer] for vertical spacing.
+ *
+ * @param viewModel The view model containing the list of Bluetooth devices to display.
+ */
 @Composable
 private fun DeviceList(viewModel: MainActivityViewModel) {
     Column {
@@ -133,6 +149,11 @@ private fun DeviceList(viewModel: MainActivityViewModel) {
     }
 }
 
+/**
+ * Composable function that displays information about a Bluetooth device in a Card.
+ *
+ * @param device The BluetoothDevice object containing the device information.
+ */
 @Composable
 private fun BleDevice(device: BluetoothDevice) {
     Card(
@@ -149,5 +170,4 @@ private fun BleDevice(device: BluetoothDevice) {
             Text("Address: ${device.address}")
         }
     }
-
 }
