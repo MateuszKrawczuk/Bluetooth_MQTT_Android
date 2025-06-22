@@ -232,14 +232,8 @@ private fun BleDeviceCard(
                 // Informacje o sile sygnału
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = "Sygnał:",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    
                     SignalStrengthIndicator(rssi = device.rssi)
                     
                     device.rssi?.let { rssi ->
@@ -248,18 +242,20 @@ private fun BleDeviceCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = when {
                                 rssi >= -50 -> androidx.compose.ui.graphics.Color(0xFF4CAF50) // Zielony
+                                rssi >= -60 -> androidx.compose.ui.graphics.Color(0xFF8BC34A) // Jasnozielony
                                 rssi >= -70 -> androidx.compose.ui.graphics.Color(0xFFFF9800) // Pomarańczowy
+                                rssi >= -80 -> androidx.compose.ui.graphics.Color(0xFFFF5722) // Czerwono-pomarańczowy
                                 else -> androidx.compose.ui.graphics.Color(0xFFF44336) // Czerwony
                             }
                         )
                         
                         Text(
-                            text = "(${device.getSignalStrengthDescription()})",
+                            text = device.getSignalStrengthDescription(),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } ?: Text(
-                        text = "Nieznana",
+                        text = "Nieznana siła sygnału",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -41,13 +41,13 @@ fun SignalStrengthIndicator(
 
 private fun DrawScope.drawSignalBars(strength: Int, color: Color) {
     val barWidth = size.width / 6
-    val barSpacing = barWidth * 0.2f
+    val barSpacing = barWidth * 0.3f
     val maxHeight = size.height
     
     for (i in 1..5) {
         val barHeight = (maxHeight / 5) * i
         val x = (i - 1) * (barWidth + barSpacing)
-        val barColor = if (i <= strength) color else Color.Gray.copy(alpha = 0.3f)
+        val barColor = if (i <= strength) color else Color.Gray.copy(alpha = 0.2f)
         
         drawRect(
             color = barColor,

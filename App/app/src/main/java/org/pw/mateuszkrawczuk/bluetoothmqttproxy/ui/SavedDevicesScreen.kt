@@ -22,6 +22,13 @@ fun SavedDevicesScreen(
     val savedDevices by viewModel.savedDevices.collectAsState()
     val detectedDevices by viewModel.detectedDevices.collectAsState()
     
+    // Automatyczne wykrywanie przez 5 sekund przy wejściu na ekran
+    LaunchedEffect(Unit) {
+        viewModel.startDetection()
+        kotlinx.coroutines.delay(5000)
+        viewModel.stopDetection()
+    }
+    
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -209,8 +216,14 @@ private fun SavedDeviceCard(
                         color = if (isDetected) Color.Green else Color.Red
                     )
                     
-                    // Add signal strength indicator for saved devices
-                    SignalStrengthIndicator(rssi = device.rssi)
+                    if (device.rssi != null) {
+                        SignalStrengthIndicator(rssi = device.rssi)
+                        Text(
+                            text = "${device.rssi} dBm",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
             
