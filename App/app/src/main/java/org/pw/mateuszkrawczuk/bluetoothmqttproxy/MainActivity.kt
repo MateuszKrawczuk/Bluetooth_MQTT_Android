@@ -29,6 +29,7 @@ import org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.StartScreen
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.PermissionsScreen
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.DeviceScannerScreen
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.SavedDevicesScreen
+import org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.DeviceDetailsScreen
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.theme.BluetoothMQTTProxyTheme
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.viewmodel.MainActivityViewModel
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.viewmodel.MqttConfigViewModel
@@ -71,6 +72,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Sample(mainViewModel: MainActivityViewModel, mqttConfigViewModel: MqttConfigViewModel) {
     var currentScreen by remember { mutableStateOf("start") }
+    var selectedDeviceForDetails by remember { mutableStateOf<BluetoothDevice?>(null) }
     
     val permissions = mutableListOf(
         android.Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -122,7 +124,11 @@ private fun Sample(mainViewModel: MainActivityViewModel, mqttConfigViewModel: Mq
             DeviceScannerScreen(
                 viewModel = mainViewModel,
                 onBackClick = { currentScreen = "start" },
-                onNavigateToMqttConfig = { currentScreen = "mqtt_config" }
+                onNavigateToMqttConfig = { currentScreen = "mqtt_config" },
+                onShowDeviceDetails = { device -> 
+                    selectedDeviceForDetails = device
+                    currentScreen = "device_details"
+                }
             )
         }
         
@@ -139,6 +145,19 @@ private fun Sample(mainViewModel: MainActivityViewModel, mqttConfigViewModel: Mq
                 onBackClick = { currentScreen = "start" },
                 onNavigateToDeviceScanner = { currentScreen = "scanner" }
             )
+        }
+        
+        "device_details" -> {
+            selectedDeviceForDetails?.let { device ->
+                DeviceDetailsScreen(
+                    device = device,
+                    viewModel = mainViewModel,
+                    onBackClick = { 
+                        selectedDeviceForDetails = null
+                        currentScreen = "scanner" 
+                    }
+                )
+            }
         }
     }
 }
