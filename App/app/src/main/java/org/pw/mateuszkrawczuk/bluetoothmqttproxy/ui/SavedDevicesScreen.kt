@@ -215,10 +215,11 @@ private fun SavedDeviceCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isDetected) Color.Green else Color.Red
                     )
-                    
-                    if (device.rssi != null) {
-                        SignalStrengthIndicator(rssi = device.rssi)
-                    }
+
+                    SignalStrengthIndicator(
+                        rssi = device.rssi,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
                 }
             }
             
