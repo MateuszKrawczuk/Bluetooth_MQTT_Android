@@ -2,13 +2,37 @@ package org.pw.mateuszkrawczuk.bluetoothmqttproxy.viewmodel
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import org.pw.mateuszkrawczuk.bluetoothmqttproxy.data.MqttConfigDataStore
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.model.MqttConfig
+import timber.log.Timber
 import javax.inject.Inject
 
-class MqttConfigViewModel @Inject constructor() : ViewModel() {
+class MqttConfigViewModel @Inject constructor(
+    private val mqttConfigDataStore: MqttConfigDataStore
+) : ViewModel() {
     
     val mqttConfig = mutableStateOf(MqttConfig())
     val isConfigValid = mutableStateOf(false)
+    val isSaving = mutableStateOf(false)
+    val saveSuccess = mutableStateOf(false)
+    
+    init {
+        loadConfig()
+    }
+    
+    private fun loadConfig() {
+        mqttConfigDataStore.mqttConfigFlow
+            .onEach { config ->
+                mqttConfig.value = config
+                validateConfig()
+                Timber.d("Loaded MQTT config: $config")
+            }
+            .launchIn(viewModelScope)
+    }
     
     fun updateHost(host: String) {
         mqttConfig.value = mqttConfig.value.copy(host = host)
@@ -50,14 +74,37 @@ class MqttConfigViewModel @Inject constructor() : ViewModel() {
         isConfigValid.value = config.host.isNotBlank() && 
                              config.port.isNotBlank() && 
                              config.topic.isNotBlank() &&
-                             config.port.toIntOrNull() != null
+                             config.port.toIntOrNull() != null &&
+                             config.port.toInt() in 1..65535
     }
     
     fun saveConfig() {
-        // TODO: Implement saving to SharedPreferences or DataStore
+        if (!isConfigValid.value) return
+        
+        viewModelScope.launch {
+            try {
+                isSaving.value = true
+                saveSuccess.value = false
+                
+                mqttConfigDataStore.saveMqttConfig(mqttConfig.value)
+                
+                saveSuccess.value = true
+                Timber.d("MQTT config saved successfully")
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to save MQTT config")
+                saveSuccess.value = false
+            } finally {
+                isSaving.value = false
+            }
+        }
     }
     
     fun testConnection() {
         // TODO: Implement MQTT connection test
+        Timber.d("Testing MQTT connection with config: ${mqttConfig.value}")
+    }
+    
+    fun clearSaveSuccess() {
+        saveSuccess.value = false
     }
 }

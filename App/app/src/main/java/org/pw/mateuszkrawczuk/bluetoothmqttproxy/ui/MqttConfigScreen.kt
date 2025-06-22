@@ -157,6 +157,30 @@ fun MqttConfigScreen(
             }
         }
         
+        val isSaving by viewModel.isSaving
+        val saveSuccess by viewModel.saveSuccess
+
+        // Pokaż komunikat o sukcesie
+        if (saveSuccess) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                )
+            ) {
+                Text(
+                    text = "Konfiguracja została zapisana pomyślnie!",
+                    modifier = Modifier.padding(16.dp),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+            
+            LaunchedEffect(saveSuccess) {
+                kotlinx.coroutines.delay(3000)
+                viewModel.clearSaveSuccess()
+            }
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -164,7 +188,7 @@ fun MqttConfigScreen(
             OutlinedButton(
                 onClick = { viewModel.testConnection() },
                 modifier = Modifier.weight(1f),
-                enabled = isValid
+                enabled = isValid && !isSaving
             ) {
                 Text("Testuj połączenie")
             }
@@ -172,9 +196,13 @@ fun MqttConfigScreen(
             Button(
                 onClick = { viewModel.saveConfig() },
                 modifier = Modifier.weight(1f),
-                enabled = isValid
+                enabled = isValid && !isSaving
             ) {
-                Text("Zapisz")
+                if (isSaving) {
+                    Text("Zapisywanie...")
+                } else {
+                    Text("Zapisz")
+                }
             }
         }
         
