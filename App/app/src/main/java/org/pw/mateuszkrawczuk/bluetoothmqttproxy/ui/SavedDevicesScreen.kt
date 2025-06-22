@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.model.BluetoothDevice
+import org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.components.SignalStrengthIndicator
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.viewmodel.MainActivityViewModel
 
 @Composable
@@ -186,6 +187,7 @@ private fun SavedDeviceCard(
                 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(top = 4.dp)
                 ) {
                     Box(
@@ -206,6 +208,9 @@ private fun SavedDeviceCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isDetected) Color.Green else Color.Red
                     )
+                    
+                    // Add signal strength indicator for saved devices
+                    SignalStrengthIndicator(rssi = device.rssi)
                 }
             }
             
