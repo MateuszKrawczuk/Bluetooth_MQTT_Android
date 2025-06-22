@@ -17,6 +17,11 @@ fun DeviceScannerScreen(
     onBackClick: () -> Unit,
     onNavigateToMqttConfig: () -> Unit
 ) {
+    // Automatyczne skanowanie przy pierwszym otwarciu ekranu
+    LaunchedEffect(Unit) {
+        viewModel.performInitialScan()
+    }
+    
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -47,16 +52,20 @@ fun DeviceScannerScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val isScanning = viewModel.scanCounter.value > 0 || viewModel.isAutoScanning.value
+                    
                     Button(
                         onClick = { viewModel.scan() },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        enabled = !isScanning
                     ) {
                         Text("Skanuj")
                     }
                     
                     OutlinedButton(
                         onClick = { viewModel.cleanDeviceList() },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        enabled = !isScanning
                     ) {
                         Text("Wyczyść")
                     }
@@ -69,7 +78,7 @@ fun DeviceScannerScreen(
                 Button(
                     onClick = { viewModel.saveSelectedDevices() },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = selectedCount > 0 && !isSavingDevices
+                    enabled = selectedCount > 0 && !isSavingDevices && !(viewModel.scanCounter.value > 0 || viewModel.isAutoScanning.value)
                 ) {
                     if (isSavingDevices) {
                         Text("Zapisywanie...")
@@ -91,14 +100,33 @@ fun DeviceScannerScreen(
                     }
                 }
                 
-                if (viewModel.scanCounter.value > 0) {
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        text = "Skanowanie: ${viewModel.scanCounter.value} sekund",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                // Pokaż status skanowania
+                when {
+                    viewModel.isAutoScanning.value -> {
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = "Automatyczne skanowanie...",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    viewModel.scanCounter.value > 0 -> {
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = "Skanowanie: ${viewModel.scanCounter.value} sekund",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    viewModel.hasPerformedInitialScan.value -> {
+                        Text(
+                            text = "Skanowanie zakończone. Naciśnij 'Skanuj' aby odświeżyć listę.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
@@ -118,7 +146,10 @@ fun DeviceScannerScreen(
                 
                 if (viewModel.deviceList.isEmpty()) {
                     Text(
-                        text = "Nie znaleziono urządzeń. Naciśnij 'Skanuj' aby rozpocząć wyszukiwanie.",
+                        text = if (viewModel.hasPerformedInitialScan.value) 
+                            "Nie znaleziono urządzeń. Spróbuj ponownie skanowania." 
+                        else 
+                            "Trwa automatyczne skanowanie...",
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(vertical = 16.dp)
                     )
@@ -196,6 +227,40 @@ private fun BleDeviceCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                
+                // Informacje o sile sygnału
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Sygnał:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    
+                    device.rssi?.let { rssi ->
+                        Text(
+                            text = "${rssi} dBm",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = when {
+                                rssi >= -50 -> androidx.compose.ui.graphics.Color(0xFF4CAF50) // Zielony
+                                rssi >= -70 -> androidx.compose.ui.graphics.Color(0xFFFF9800) // Pomarańczowy
+                                else -> androidx.compose.ui.graphics.Color(0xFFF44336) // Czerwony
+                            }
+                        )
+                        
+                        Text(
+                            text = "(${device.getSignalStrengthDescription()})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } ?: Text(
+                        text = "Nieznana",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             
             Checkbox(

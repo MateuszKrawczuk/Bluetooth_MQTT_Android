@@ -33,6 +33,8 @@ class MainActivityViewModel @Inject constructor (
     val isSavingDevices = mutableStateOf(false)
     val saveDevicesSuccess = mutableStateOf(false)
     val isDetecting = mutableStateOf(false)
+    val hasPerformedInitialScan = mutableStateOf(false)
+    val isAutoScanning = mutableStateOf(false)
     
     private val _savedDevices = MutableStateFlow<List<BluetoothDevice>>(emptyList())
     val savedDevices: StateFlow<List<BluetoothDevice>> = _savedDevices.asStateFlow()
@@ -77,6 +79,60 @@ class MainActivityViewModel @Inject constructor (
         viewModelScope.launch {
             _scan()
         }
+    }
+
+    fun performInitialScan() {
+        if (!hasPerformedInitialScan.value && !isAutoScanning.value) {
+            viewModelScope.launch {
+                isAutoScanning.value = true
+                _autoScan()
+                hasPerformedInitialScan.value = true
+                isAutoScanning.value = false
+            }
+        }
+    }
+
+    private suspend fun _autoScan() {
+        Timber.i("Starting automatic initial scan...")
+        val scanSettings = ScanSettings.Builder()
+            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+            .build()
+        val scanFilter: ScanFilter = ScanFilter.Builder().build()
+        val scanSubscription = rxBleClient.scanBleDevices(scanSettings, scanFilter)
+        
+        val result = scanSubscription.subscribe(
+            { scanResult ->
+                Timber.i("Auto scan result: $scanResult")
+                val newDevice = BluetoothDevice(
+                    name = scanResult.bleDevice.name ?: "Unknown",
+                    address = scanResult.bleDevice.macAddress,
+                    rssi = scanResult.rssi
+                )
+                val existingDeviceIndex = deviceList.indexOfFirst { it.address == newDevice.address }
+
+                if (existingDeviceIndex == -1) {
+                    // Device doesn't exist, add it
+                    deviceList.add(newDevice)
+                } else {
+                    // Device exists, update it with new RSSI and name if better
+                    val existingDevice = deviceList[existingDeviceIndex]
+                    val updatedDevice = existingDevice.copy(
+                        name = if (existingDevice.name == "Unknown" && newDevice.name != "Unknown") 
+                            newDevice.name else existingDevice.name,
+                        rssi = newDevice.rssi
+                    )
+                    deviceList[existingDeviceIndex] = updatedDevice
+                }
+            },
+            { throwable ->
+                Timber.e(throwable, "Auto scan error")
+            }
+        )
+        
+        // Scan for 3 seconds
+        delay(3000)
+        result.dispose()
+        Timber.i("Auto scan completed")
     }
 
     fun toggleDeviceSelection(device: BluetoothDevice) {
@@ -201,18 +257,25 @@ class MainActivityViewModel @Inject constructor (
                 Timber.i("scan: $scanResult")
                 Log.i("", "scan: $scanResult")
                 val newDevice = BluetoothDevice(
-                    scanResult.bleDevice.name ?: "Unknown",
-                    scanResult.bleDevice.macAddress
+                    name = scanResult.bleDevice.name ?: "Unknown",
+                    address = scanResult.bleDevice.macAddress,
+                    rssi = scanResult.rssi
                 )
-                val existingDevice = deviceList.find { it.address == newDevice.address }
+                val existingDeviceIndex = deviceList.indexOfFirst { it.address == newDevice.address }
 
-                if (existingDevice == null) {
+                if (existingDeviceIndex == -1) {
                     // If the device does not exist in the list, add it
                     deviceList.add(newDevice)
-                } else if (existingDevice.name == "Unknown" && newDevice.name != "Unknown") {
-                    // If the device exists and its name is "Unknown", update the name
-                    val updatedDevice = existingDevice.copy(name = newDevice.name)
-                    deviceList[deviceList.indexOf(existingDevice)] = updatedDevice
+                } else {
+                    // If the device exists, update it with new RSSI and name if better
+                    val existingDevice = deviceList[existingDeviceIndex]
+                    val updatedDevice = existingDevice.copy(
+                        name = if (existingDevice.name == "Unknown" && newDevice.name != "Unknown") 
+                            newDevice.name else existingDevice.name,
+                        rssi = newDevice.rssi,
+                        isSelected = existingDevice.isSelected // Preserve selection state
+                    )
+                    deviceList[existingDeviceIndex] = updatedDevice
                 }
             },
             { throwable ->
