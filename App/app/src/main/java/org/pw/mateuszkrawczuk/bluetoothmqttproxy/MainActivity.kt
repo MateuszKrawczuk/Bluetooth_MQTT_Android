@@ -1,5 +1,6 @@
 package org.pw.mateuszkrawczuk.bluetoothmqttproxy
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -60,15 +61,19 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
 private fun Sample(viewModel: MainActivityViewModel) {
-    val locationPermissionsState = rememberMultiplePermissionsState(
-        listOf(
-            android.Manifest.permission.ACCESS_COARSE_LOCATION,
-            android.Manifest.permission.ACCESS_FINE_LOCATION,
+    val permissions = mutableListOf(
+        android.Manifest.permission.ACCESS_COARSE_LOCATION,
+        android.Manifest.permission.ACCESS_FINE_LOCATION
+    )
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        permissions.addAll(
+            listOf(
             android.Manifest.permission.BLUETOOTH_SCAN,
             android.Manifest.permission.BLUETOOTH_CONNECT,
+            )
         )
-    )
-
+    }
+    val locationPermissionsState = rememberMultiplePermissionsState(permissions)
     if (locationPermissionsState.allPermissionsGranted) {
         Column(
             modifier = Modifier

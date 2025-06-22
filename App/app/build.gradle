@@ -7,12 +7,12 @@ plugins {
 
 android {
     namespace 'org.pw.mateuszkrawczuk.bluetoothmqttproxy'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId "org.pw.mateuszkrawczuk.bluetoothmqttproxy"
         minSdk 26
-        targetSdk 34
+        targetSdk 36
         versionCode 1
         versionName "1.0"
         //or so
@@ -43,9 +43,7 @@ android {
         kotlinCompilerExtensionVersion '1.5.10'
     }
     packaging {
-        resources {
-            excludes += '/META-INF/{AL2.0,LGPL2.1}'
-        }
+        resources.excludes.add('/META-INF/{AL2.0,LGPL2.1}')
     }
 }
 
