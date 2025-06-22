@@ -159,6 +159,8 @@ fun MqttConfigScreen(
         
         val isSaving by viewModel.isSaving
         val saveSuccess by viewModel.saveSuccess
+        val isTestingConnection by viewModel.isTestingConnection
+        val testResult by viewModel.testResult
 
         // Pokaż komunikat o sukcesie
         if (saveSuccess) {
@@ -180,6 +182,33 @@ fun MqttConfigScreen(
                 viewModel.clearSaveSuccess()
             }
         }
+        
+        // Pokaż wynik testu połączenia
+        testResult?.let { result ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (result.contains("udane")) 
+                        MaterialTheme.colorScheme.primaryContainer 
+                    else 
+                        MaterialTheme.colorScheme.errorContainer
+                )
+            ) {
+                Text(
+                    text = result,
+                    modifier = Modifier.padding(16.dp),
+                    color = if (result.contains("udane")) 
+                        MaterialTheme.colorScheme.onPrimaryContainer 
+                    else 
+                        MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+            
+            LaunchedEffect(testResult) {
+                kotlinx.coroutines.delay(5000)
+                viewModel.clearTestResult()
+            }
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -188,15 +217,19 @@ fun MqttConfigScreen(
             OutlinedButton(
                 onClick = { viewModel.testConnection() },
                 modifier = Modifier.weight(1f),
-                enabled = isValid && !isSaving
+                enabled = isValid && !isSaving && !isTestingConnection
             ) {
-                Text("Testuj połączenie")
+                if (isTestingConnection) {
+                    Text("Testowanie...")
+                } else {
+                    Text("Testuj połączenie")
+                }
             }
             
             Button(
                 onClick = { viewModel.saveConfig() },
                 modifier = Modifier.weight(1f),
-                enabled = isValid && !isSaving
+                enabled = isValid && !isSaving && !isTestingConnection
             ) {
                 if (isSaving) {
                     Text("Zapisywanie...")
