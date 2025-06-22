@@ -20,7 +20,7 @@ fun SavedDevicesScreen(
     onNavigateToDeviceScanner: () -> Unit
 ) {
     val savedDevices by viewModel.savedDevices.collectAsState()
-    val detectedDevices by viewModel.detectedDevices.collectAsState()
+    val detectedDevicesMap by viewModel.detectedDevices.collectAsState()
     
     // Automatyczne wykrywanie przez 5 sekund przy wejściu na ekran
     LaunchedEffect(Unit) {
@@ -110,7 +110,7 @@ fun SavedDevicesScreen(
                 } else {
                     SavedDevicesList(
                         savedDevices = savedDevices,
-                        detectedDevices = detectedDevices,
+                        detectedDevicesMap = detectedDevicesMap,
                         onRemoveDevice = { device -> viewModel.removeSavedDevice(device) }
                     )
                 }
@@ -141,16 +141,19 @@ fun SavedDevicesScreen(
 @Composable
 private fun SavedDevicesList(
     savedDevices: List<BluetoothDevice>,
-    detectedDevices: Set<String>,
+    detectedDevicesMap: Map<String, BluetoothDevice>,
     onRemoveDevice: (BluetoothDevice) -> Unit
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         savedDevices.forEach { device ->
+            val detectedDevice = detectedDevicesMap[device.address]
+            val updatedDevice = detectedDevice ?: device
+            
             SavedDeviceCard(
-                device = device,
-                isDetected = detectedDevices.contains(device.address),
+                device = updatedDevice,
+                isDetected = detectedDevice != null,
                 onRemoveDevice = { onRemoveDevice(device) }
             )
         }

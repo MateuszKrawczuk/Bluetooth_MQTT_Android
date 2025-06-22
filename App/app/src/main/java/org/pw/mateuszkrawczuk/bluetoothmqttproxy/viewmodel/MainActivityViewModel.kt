@@ -39,8 +39,8 @@ class MainActivityViewModel @Inject constructor (
     private val _savedDevices = MutableStateFlow<List<BluetoothDevice>>(emptyList())
     val savedDevices: StateFlow<List<BluetoothDevice>> = _savedDevices.asStateFlow()
     
-    private val _detectedDevices = MutableStateFlow<Set<String>>(emptySet())
-    val detectedDevices: StateFlow<Set<String>> = _detectedDevices.asStateFlow()
+    private val _detectedDevices = MutableStateFlow<Map<String, BluetoothDevice>>(emptyMap())
+    val detectedDevices: StateFlow<Map<String, BluetoothDevice>> = _detectedDevices.asStateFlow()
     
     private var detectionDisposable: Disposable? = null
 
@@ -179,7 +179,7 @@ class MainActivityViewModel @Inject constructor (
         viewModelScope.launch {
             try {
                 isDetecting.value = true
-                _detectedDevices.value = emptySet()
+                _detectedDevices.value = emptyMap()
                 
                 val scanSettings = ScanSettings.Builder()
                     .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
@@ -189,12 +189,17 @@ class MainActivityViewModel @Inject constructor (
                 detectionDisposable = rxBleClient.scanBleDevices(scanSettings, scanFilter)
                     .subscribe(
                         { scanResult ->
-                            val detectedAddress = scanResult.bleDevice.macAddress
-                            val currentDetected = _detectedDevices.value.toMutableSet()
-                            currentDetected.add(detectedAddress)
+                            val detectedDevice = BluetoothDevice(
+                                name = scanResult.bleDevice.name ?: "Nieznane urządzenie",
+                                address = scanResult.bleDevice.macAddress,
+                                rssi = scanResult.rssi,
+                                isDetected = true
+                            )
+                            val currentDetected = _detectedDevices.value.toMutableMap()
+                            currentDetected[scanResult.bleDevice.macAddress] = detectedDevice
                             _detectedDevices.value = currentDetected
                             
-                            Timber.d("Detected device: $detectedAddress")
+                            Timber.d("Detected device: ${scanResult.bleDevice.macAddress}")
                         },
                         { throwable ->
                             Timber.e(throwable, "Detection error")
