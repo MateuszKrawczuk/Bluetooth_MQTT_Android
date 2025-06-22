@@ -223,14 +223,21 @@ private fun SavedDeviceCard(
                         rssi = device.rssi,
                         modifier = Modifier.padding(top = 4.dp)
                     )
+
+                    OutlinedButton(
+                        onClick = onRemoveDevice
+                    ) {
+                        Text("Usuń")
+                    }
                 }
+
+                org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.components.BluetoothAttributesCard(
+                    device = device,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
             }
             
-            OutlinedButton(
-                onClick = onRemoveDevice
-            ) {
-                Text("Usuń")
-            }
+
         }
     }
 }

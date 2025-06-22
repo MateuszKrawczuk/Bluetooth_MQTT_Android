@@ -106,7 +106,14 @@ class MainActivityViewModel @Inject constructor (
                 val newDevice = BluetoothDevice(
                     name = scanResult.bleDevice.name ?: "Unknown",
                     address = scanResult.bleDevice.macAddress,
-                    rssi = scanResult.rssi
+                    rssi = scanResult.rssi,
+                    txPowerLevel = scanResult.scanRecord?.txPowerLevel,
+                    services = scanResult.scanRecord?.serviceUuids?.map { it.toString() } ?: emptyList(),
+                    manufacturerData = scanResult.scanRecord?.manufacturerSpecificData?.let { data ->
+                        if (data.size() > 0) {
+                            data.keyAt(0).toString() + ": " + data.valueAt(0).joinToString(" ") { "%02x".format(it) }
+                        } else null
+                    }
                 )
                 val existingDeviceIndex = deviceList.indexOfFirst { it.address == newDevice.address }
 
@@ -193,7 +200,14 @@ class MainActivityViewModel @Inject constructor (
                                 name = scanResult.bleDevice.name ?: "Nieznane urządzenie",
                                 address = scanResult.bleDevice.macAddress,
                                 rssi = scanResult.rssi,
-                                isDetected = true
+                                isDetected = true,
+                                txPowerLevel = scanResult.scanRecord?.txPowerLevel,
+                                services = scanResult.scanRecord?.serviceUuids?.map { it.toString() } ?: emptyList(),
+                                manufacturerData = scanResult.scanRecord?.manufacturerSpecificData?.let { data ->
+                                    if (data.size() > 0) {
+                                        data.keyAt(0).toString() + ": " + data.valueAt(0).joinToString(" ") { "%02x".format(it) }
+                                    } else null
+                                }
                             )
                             val currentDetected = _detectedDevices.value.toMutableMap()
                             currentDetected[scanResult.bleDevice.macAddress] = detectedDevice
@@ -264,7 +278,14 @@ class MainActivityViewModel @Inject constructor (
                 val newDevice = BluetoothDevice(
                     name = scanResult.bleDevice.name ?: "Unknown",
                     address = scanResult.bleDevice.macAddress,
-                    rssi = scanResult.rssi
+                    rssi = scanResult.rssi,
+                    txPowerLevel = scanResult.scanRecord?.txPowerLevel,
+                    services = scanResult.scanRecord?.serviceUuids?.map { it.toString() } ?: emptyList(),
+                    manufacturerData = scanResult.scanRecord?.manufacturerSpecificData?.let { data ->
+                        if (data.size() > 0) {
+                            data.keyAt(0).toString() + ": " + data.valueAt(0).joinToString(" ") { "%02x".format(it) }
+                        } else null
+                    }
                 )
                 val existingDeviceIndex = deviceList.indexOfFirst { it.address == newDevice.address }
 
@@ -278,7 +299,10 @@ class MainActivityViewModel @Inject constructor (
                         name = if (existingDevice.name == "Unknown" && newDevice.name != "Unknown") 
                             newDevice.name else existingDevice.name,
                         rssi = newDevice.rssi,
-                        isSelected = existingDevice.isSelected // Preserve selection state
+                        isSelected = existingDevice.isSelected, // Preserve selection state
+                        txPowerLevel = newDevice.txPowerLevel,
+                        services = newDevice.services,
+                        manufacturerData = newDevice.manufacturerData
                     )
                     deviceList[existingDeviceIndex] = updatedDevice
                 }
