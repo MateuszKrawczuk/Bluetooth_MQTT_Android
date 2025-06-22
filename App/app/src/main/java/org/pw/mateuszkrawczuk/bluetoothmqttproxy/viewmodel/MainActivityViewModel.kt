@@ -10,21 +10,78 @@ import com.polidea.rxandroidble3.RxBleClient
 import com.polidea.rxandroidble3.scan.ScanFilter
 import com.polidea.rxandroidble3.scan.ScanSettings
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import org.pw.mateuszkrawczuk.bluetoothmqttproxy.data.MqttConfigDataStore
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.model.BluetoothDevice
 import timber.log.Timber
 import javax.inject.Inject
 
 
-class MainActivityViewModel @Inject constructor (val rxBleClient: RxBleClient ) : ViewModel() {
+class MainActivityViewModel @Inject constructor (
+    val rxBleClient: RxBleClient,
+    private val mqttConfigDataStore: MqttConfigDataStore
+) : ViewModel() {
 
     val deviceList = mutableStateListOf<BluetoothDevice>()
     val scanCounter = mutableStateOf(0)
+    val isSavingDevices = mutableStateOf(false)
+    val saveDevicesSuccess = mutableStateOf(false)
+
+    init {
+        loadSelectedDevices()
+    }
+
+    private fun loadSelectedDevices() {
+        mqttConfigDataStore.selectedDevicesFlow
+            .onEach { selectedAddresses ->
+                // Update existing devices with selection state
+                val updatedDevices = deviceList.map { device ->
+                    val deviceKey = "${device.name}|${device.address}"
+                    device.copy(isSelected = selectedAddresses.contains(deviceKey))
+                }
+                deviceList.clear()
+                deviceList.addAll(updatedDevices)
+                Timber.d("Loaded selected devices: $selectedAddresses")
+            }
+            .launchIn(viewModelScope)
+    }
 
     fun scan() {
         viewModelScope.launch {
             _scan()
         }
+    }
+
+    fun toggleDeviceSelection(device: BluetoothDevice) {
+        val index = deviceList.indexOf(device)
+        if (index != -1) {
+            deviceList[index] = device.copy(isSelected = !device.isSelected)
+        }
+    }
+
+    fun saveSelectedDevices() {
+        viewModelScope.launch {
+            try {
+                isSavingDevices.value = true
+                saveDevicesSuccess.value = false
+                
+                mqttConfigDataStore.saveSelectedDevices(deviceList.toList())
+                
+                saveDevicesSuccess.value = true
+                Timber.d("Selected devices saved successfully")
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to save selected devices")
+                saveDevicesSuccess.value = false
+            } finally {
+                isSavingDevices.value = false
+            }
+        }
+    }
+
+    fun clearSaveDevicesSuccess() {
+        saveDevicesSuccess.value = false
     }
 
     fun removeDevice(device: BluetoothDevice) {

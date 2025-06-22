@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -59,6 +59,35 @@ fun DeviceScannerScreen(
                         modifier = Modifier.weight(1f)
                     ) {
                         Text("Wyczyść")
+                    }
+                }
+
+                val isSavingDevices by viewModel.isSavingDevices
+                val saveDevicesSuccess by viewModel.saveDevicesSuccess
+                val selectedCount = viewModel.deviceList.count { it.isSelected }
+
+                Button(
+                    onClick = { viewModel.saveSelectedDevices() },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = selectedCount > 0 && !isSavingDevices
+                ) {
+                    if (isSavingDevices) {
+                        Text("Zapisywanie...")
+                    } else {
+                        Text("Zapisz wybrane urządzenia ($selectedCount)")
+                    }
+                }
+
+                if (saveDevicesSuccess) {
+                    Text(
+                        text = "Urządzenia zostały zapisane pomyślnie!",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    
+                    LaunchedEffect(saveDevicesSuccess) {
+                        kotlinx.coroutines.delay(3000)
+                        viewModel.clearSaveDevicesSuccess()
                     }
                 }
                 
@@ -126,33 +155,52 @@ private fun DeviceList(viewModel: MainActivityViewModel) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         viewModel.deviceList.forEach { device ->
-            BleDeviceCard(device)
+            BleDeviceCard(
+                device = device,
+                onSelectionToggle = { viewModel.toggleDeviceSelection(device) }
+            )
         }
     }
 }
 
 @Composable
-private fun BleDeviceCard(device: BluetoothDevice) {
+private fun BleDeviceCard(
+    device: BluetoothDevice,
+    onSelectionToggle: () -> Unit
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = if (device.isSelected) 
+                MaterialTheme.colorScheme.primaryContainer 
+            else 
+                MaterialTheme.colorScheme.surfaceVariant,
         )
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp)
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Nazwa: ${device.name}",
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Text(
-                text = "Adres: ${device.address}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = "Nazwa: ${device.name}",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    text = "Adres: ${device.address}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            
+            Checkbox(
+                checked = device.isSelected,
+                onCheckedChange = { onSelectionToggle() }
             )
         }
     }
