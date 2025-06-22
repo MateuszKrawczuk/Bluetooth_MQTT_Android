@@ -18,9 +18,12 @@ fun DeviceScannerScreen(
     onBackClick: () -> Unit,
     onNavigateToMqttConfig: () -> Unit
 ) {
-    // Automatyczne skanowanie przy pierwszym otwarciu ekranu
+    // Automatyczne skanowanie przez 5 sekund przy pierwszym otwarciu ekranu
     LaunchedEffect(Unit) {
         viewModel.performInitialScan()
+        // Dodatkowe 5-sekundowe skanowanie
+        kotlinx.coroutines.delay(1000) // Czekaj sekundę po initial scan
+        viewModel.scan()
     }
     
     Column(
@@ -108,7 +111,7 @@ fun DeviceScannerScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Text(
-                            text = "Automatyczne skanowanie...",
+                            text = "Automatyczne skanowanie urządzeń...",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -117,13 +120,13 @@ fun DeviceScannerScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Text(
-                            text = "Skanowanie: ${viewModel.scanCounter.value} sekund",
+                            text = "Skanowanie: ${viewModel.scanCounter.value} sekund pozostało",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
                     viewModel.hasPerformedInitialScan.value -> {
                         Text(
-                            text = "Skanowanie zakończone. Naciśnij 'Skanuj' aby odświeżyć listę.",
+                            text = "Skanowanie zakończone. Naciśnij 'Skanuj' aby ponownie przeskanować przez 5 sekund.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -230,36 +233,10 @@ private fun BleDeviceCard(
                 )
                 
                 // Informacje o sile sygnału
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    SignalStrengthIndicator(rssi = device.rssi)
-                    
-                    device.rssi?.let { rssi ->
-                        Text(
-                            text = "${rssi} dBm",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = when {
-                                rssi >= -50 -> androidx.compose.ui.graphics.Color(0xFF4CAF50) // Zielony
-                                rssi >= -60 -> androidx.compose.ui.graphics.Color(0xFF8BC34A) // Jasnozielony
-                                rssi >= -70 -> androidx.compose.ui.graphics.Color(0xFFFF9800) // Pomarańczowy
-                                rssi >= -80 -> androidx.compose.ui.graphics.Color(0xFFFF5722) // Czerwono-pomarańczowy
-                                else -> androidx.compose.ui.graphics.Color(0xFFF44336) // Czerwony
-                            }
-                        )
-                        
-                        Text(
-                            text = device.getSignalStrengthDescription(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } ?: Text(
-                        text = "Nieznana siła sygnału",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                SignalStrengthIndicator(
+                    rssi = device.rssi,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
             
             Checkbox(
