@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.model.BluetoothDevice
+import org.pw.mateuszkrawczuk.bluetoothmqttproxy.model.isThermometerDevice
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.components.SignalStrengthIndicator
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.viewmodel.MainActivityViewModel
 
@@ -24,22 +25,31 @@ fun DeviceDetailsScreen(
     var lastUpdateTime by remember { mutableStateOf(System.currentTimeMillis()) }
     var isRefreshing by remember { mutableStateOf(false) }
     
-    // Automatyczne odświeżanie co 5 sekund
+    // Obserwuj wykryte urządzenia i aktualizuj dane
+    val detectedDevices by viewModel.detectedDevices.collectAsState()
+    val isDetecting by viewModel.isDetecting.collectAsState()
+    
+    // Aktualizuj urządzenie gdy zostanie wykryte
+    LaunchedEffect(detectedDevices) {
+        detectedDevices[device.address]?.let { updatedDevice ->
+            currentDevice = updatedDevice
+            lastUpdateTime = System.currentTimeMillis()
+        }
+    }
+    
+    // Automatyczne skanowanie co 10 sekund
     LaunchedEffect(device.address) {
         while (true) {
-            isRefreshing = true
-            viewModel.refreshDeviceInfo(device.address)
-            delay(1000) // Czekaj sekundę na wyniki skanowania
-            
-            // Pobierz zaktualizowane informacje o urządzeniu
-            val updatedDevice = viewModel.deviceList.find { it.address == device.address }
-            if (updatedDevice != null) {
-                currentDevice = updatedDevice
-                lastUpdateTime = System.currentTimeMillis()
+            if (!isDetecting) {
+                isRefreshing = true
+                viewModel.startDetection()
+                delay(3000) // Skanuj przez 3 sekundy
+                viewModel.stopDetection()
+                isRefreshing = false
+                delay(7000) // Czekaj 7 sekund do następnego skanowania
+            } else {
+                delay(1000) // Sprawdzaj co sekundę czy skanowanie się zakończyło
             }
-            
-            isRefreshing = false
-            delay(4000) // Pozostałe 4 sekundy do następnego odświeżenia
         }
     }
     
@@ -72,10 +82,14 @@ fun DeviceDetailsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = if (isRefreshing) "Odświeżanie..." else "Automatyczne odświeżanie co 5s",
+                    text = when {
+                        isDetecting -> "Skanowanie..."
+                        isRefreshing -> "Przygotowywanie skanowania..."
+                        else -> "Automatyczne skanowanie co 10s"
+                    },
                     style = MaterialTheme.typography.bodyMedium
                 )
-                if (isRefreshing) {
+                if (isDetecting || isRefreshing) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(16.dp),
                         strokeWidth = 2.dp
@@ -103,15 +117,37 @@ fun DeviceDetailsScreen(
             DeviceManufacturerDataCard(data)
         }
         
+        // Informacje o termometrze (jeśli to termometr)
+        if (currentDevice.isThermometerDevice()) {
+            DeviceThermometerInfoCard(currentDevice)
+        }
+        
         // Informacje techniczne
         DeviceTechnicalInfoCard(currentDevice, lastUpdateTime)
         
-        // Przycisk powrotu
-        OutlinedButton(
-            onClick = onBackClick,
-            modifier = Modifier.fillMaxWidth()
+        // Przyciski akcji
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("Powrót")
+            Button(
+                onClick = {
+                    if (!isDetecting) {
+                        viewModel.startDetection()
+                    }
+                },
+                enabled = !isDetecting && !isRefreshing,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Odśwież teraz")
+            }
+            
+            OutlinedButton(
+                onClick = onBackClick,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Powrót")
+            }
         }
     }
 }
@@ -274,6 +310,53 @@ private fun DeviceManufacturerDataCard(manufacturerData: String) {
 }
 
 @Composable
+private fun DeviceThermometerInfoCard(device: BluetoothDevice) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.3f)
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Informacje o termometrze",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            
+            DetailRow("Typ termometru", "Xiaomi/ATC")
+            
+            device.temperature?.let { temp ->
+                DetailRow("Temperatura", "%.1f°C".format(temp))
+            } ?: DetailRow("Temperatura", "Brak danych")
+            
+            device.humidity?.let { humidity ->
+                DetailRow("Wilgotność", "%.1f%%".format(humidity))
+            } ?: DetailRow("Wilgotność", "Brak danych")
+            
+            device.batteryLevel?.let { battery ->
+                DetailRow("Bateria", "$battery%")
+            } ?: device.batteryVoltage?.let { voltage ->
+                DetailRow("Napięcie baterii", "%.2fV".format(voltage))
+            } ?: DetailRow("Bateria", "Brak danych")
+            
+            device.firmwareVersion?.let { firmware ->
+                DetailRow("Firmware", firmware)
+            }
+            
+            device.advertisingFormat?.let { format ->
+                DetailRow("Format reklamy", format)
+            }
+        }
+    }
+}
+
+@Composable
 private fun DeviceTechnicalInfoCard(device: BluetoothDevice, lastUpdateTime: Long) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -294,8 +377,14 @@ private fun DeviceTechnicalInfoCard(device: BluetoothDevice, lastUpdateTime: Lon
                 java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
                     .format(java.util.Date(lastUpdateTime))
             )
+            DetailRow("Ostatnia aktualizacja urządzenia",
+                java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
+                    .format(java.util.Date(device.lastUpdateTime))
+            )
             DetailRow("Liczba usług", device.services.size.toString())
             DetailRow("Ma dane producenta", if (device.manufacturerData != null) "Tak" else "Nie")
+            DetailRow("Jest termometrem", if (device.isThermometerDevice()) "Tak" else "Nie")
+            DetailRow("Wiek danych", "${(System.currentTimeMillis() - device.lastUpdateTime) / 1000}s")
         }
     }
 }
