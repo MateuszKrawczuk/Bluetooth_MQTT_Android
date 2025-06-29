@@ -21,6 +21,8 @@ fun SavedDevicesScreen(
 ) {
     val savedDevices by viewModel.savedDevices.collectAsState()
     val detectedDevicesMap by viewModel.detectedDevices.collectAsState()
+    val pairingDevices by viewModel.pairingDevices.collectAsState()
+    val pairingResults by viewModel.pairingResults.collectAsState()
     
     // Automatyczne wykrywanie przez 5 sekund przy wejściu na ekran
     LaunchedEffect(Unit) {
@@ -111,7 +113,11 @@ fun SavedDevicesScreen(
                     SavedDevicesList(
                         savedDevices = savedDevices,
                         detectedDevicesMap = detectedDevicesMap,
-                        onRemoveDevice = { device -> viewModel.removeSavedDevice(device) }
+                        pairingDevices = pairingDevices,
+                        pairingResults = pairingResults,
+                        onRemoveDevice = { device -> viewModel.removeSavedDevice(device) },
+                        onPairDevice = { device -> viewModel.pairDevice(device) },
+                        onClearPairingResult = { deviceAddress -> viewModel.clearPairingResult(deviceAddress) }
                     )
                 }
             }
@@ -142,7 +148,11 @@ fun SavedDevicesScreen(
 private fun SavedDevicesList(
     savedDevices: List<BluetoothDevice>,
     detectedDevicesMap: Map<String, BluetoothDevice>,
-    onRemoveDevice: (BluetoothDevice) -> Unit
+    pairingDevices: Set<String>,
+    pairingResults: Map<String, Boolean>,
+    onRemoveDevice: (BluetoothDevice) -> Unit,
+    onPairDevice: (BluetoothDevice) -> Unit,
+    onClearPairingResult: (String) -> Unit
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -154,7 +164,11 @@ private fun SavedDevicesList(
             SavedDeviceCard(
                 device = updatedDevice,
                 isDetected = detectedDevice != null,
-                onRemoveDevice = { onRemoveDevice(device) }
+                isPairing = pairingDevices.contains(device.address),
+                pairingResult = pairingResults[device.address],
+                onRemoveDevice = { onRemoveDevice(device) },
+                onPairDevice = { onPairDevice(device) },
+                onClearPairingResult = { onClearPairingResult(device.address) }
             )
         }
     }
@@ -164,7 +178,11 @@ private fun SavedDevicesList(
 private fun SavedDeviceCard(
     device: BluetoothDevice,
     isDetected: Boolean,
-    onRemoveDevice: () -> Unit
+    isPairing: Boolean,
+    pairingResult: Boolean?,
+    onRemoveDevice: () -> Unit,
+    onPairDevice: () -> Unit,
+    onClearPairingResult: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -223,9 +241,50 @@ private fun SavedDeviceCard(
                         rssi = device.rssi,
                         modifier = Modifier.padding(top = 4.dp)
                     )
+                }
+                
+                // Przyciski akcji
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 8.dp)
+                ) {
+                    // Przycisk paruj
+                    Button(
+                        onClick = {
+                            if (pairingResult != null) {
+                                onClearPairingResult()
+                            } else {
+                                onPairDevice()
+                            }
+                        },
+                        enabled = !isPairing,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = when (pairingResult) {
+                                true -> MaterialTheme.colorScheme.primary
+                                false -> MaterialTheme.colorScheme.error
+                                null -> MaterialTheme.colorScheme.secondary
+                            }
+                        ),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        when {
+                            isPairing -> {
+                                androidx.compose.material3.CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onSecondary
+                                )
+                                Text(" Parowanie...", modifier = Modifier.padding(start = 4.dp))
+                            }
+                            pairingResult == true -> Text("Sparowano ✓")
+                            pairingResult == false -> Text("Błąd parowania")
+                            else -> Text("Paruj")
+                        }
+                    }
 
                     OutlinedButton(
-                        onClick = onRemoveDevice
+                        onClick = onRemoveDevice,
+                        modifier = Modifier.weight(1f)
                     ) {
                         Text("Usuń")
                     }
