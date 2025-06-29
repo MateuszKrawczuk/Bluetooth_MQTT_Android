@@ -181,7 +181,11 @@ private fun Sample(
             SavedDevicesScreen(
                 viewModel = mainViewModel,
                 onBackClick = { onNavigate("start") },
-                onNavigateToDeviceScanner = { onNavigate("scanner") }
+                onNavigateToDeviceScanner = { onNavigate("scanner") },
+                onShowDeviceDetails = { device -> 
+                    selectedDeviceForDetails = device
+                    onNavigate("device_details")
+                }
             )
         }
         
