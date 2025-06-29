@@ -19,6 +19,9 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.data.MqttConfigDataStore
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.model.BluetoothDevice
+import org.pw.mateuszkrawczuk.bluetoothmqttproxy.model.ThermometerDevice
+import org.pw.mateuszkrawczuk.bluetoothmqttproxy.model.isThermometerDevice
+import org.pw.mateuszkrawczuk.bluetoothmqttproxy.model.toThermometerDevice
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -48,11 +51,27 @@ class MainActivityViewModel @Inject constructor (
     private val _pairingResults = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     val pairingResults: StateFlow<Map<String, Boolean>> = _pairingResults.asStateFlow()
     
+    private val _thermometerDevices = MutableStateFlow<Map<String, ThermometerDevice>>(emptyMap())
+    val thermometerDevices: StateFlow<Map<String, ThermometerDevice>> = _thermometerDevices.asStateFlow()
+    
     private var detectionDisposable: Disposable? = null
     private var connectionDisposables = mutableMapOf<String, Disposable>()
 
     init {
         loadSelectedDevices()
+    }
+    
+    private fun updateThermometerDevices() {
+        val thermometers = _savedDevices.value
+            .filter { it.isThermometerDevice() }
+            .mapNotNull { device ->
+                device.toThermometerDevice()?.let { thermometer ->
+                    device.address to thermometer
+                }
+            }
+            .toMap()
+        
+        _thermometerDevices.value = thermometers
     }
 
     private fun loadSelectedDevices() {
@@ -78,6 +97,9 @@ class MainActivityViewModel @Inject constructor (
                 _savedDevices.value = savedDevicesList
                 
                 Timber.d("Loaded selected devices: $selectedAddresses")
+                
+                // Na końcu metody loadSelectedDevices()
+                updateThermometerDevices()
             }
             .launchIn(viewModelScope)
     }
@@ -219,6 +241,9 @@ class MainActivityViewModel @Inject constructor (
                             val currentDetected = _detectedDevices.value.toMutableMap()
                             currentDetected[scanResult.bleDevice.macAddress] = detectedDevice
                             _detectedDevices.value = currentDetected
+                            
+                            // Po linii: _detectedDevices.value = currentDetected
+                            updateThermometerDevices()
                             
                             Timber.d("Detected device: ${scanResult.bleDevice.macAddress}")
                         },

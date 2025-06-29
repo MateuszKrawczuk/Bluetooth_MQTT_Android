@@ -53,39 +53,17 @@ data class BluetoothDevice(
         }
     }
     
-    fun isXiaomiThermometer(): Boolean {
-        return name.contains("LYWSD03MMC", ignoreCase = true) ||
-               name.contains("MHO-C401", ignoreCase = true) ||
-               name.contains("CGG1", ignoreCase = true) ||
-               name.contains("CGDK2", ignoreCase = true) ||
-               name.contains("MJWSD05MMC", ignoreCase = true) ||
-               name.startsWith("ATC_")
-    }
-    
-    fun getTemperatureString(): String {
-        return temperature?.let { "%.1f°C".format(it) } ?: "N/A"
-    }
-    
-    fun getHumidityString(): String {
-        return humidity?.let { "%.1f%%".format(it) } ?: "N/A"
-    }
-    
-    fun getBatteryString(): String {
-        return when {
-            batteryLevel != null -> "$batteryLevel%"
-            batteryVoltage != null -> "%.2fV".format(batteryVoltage)
-            else -> "N/A"
-        }
-    }
-    
-    fun getLastUpdateString(): String {
-        val now = System.currentTimeMillis()
-        val diff = now - lastUpdateTime
-        return when {
-            diff < 60000 -> "Teraz"
-            diff < 3600000 -> "${diff / 60000} min temu"
-            diff < 86400000 -> "${diff / 3600000} godz. temu"
-            else -> "${diff / 86400000} dni temu"
-        }
-    }
+}
+
+fun BluetoothDevice.toThermometerDevice(): ThermometerDevice? {
+    return ThermometerDevice.fromBluetoothDevice(this)
+}
+
+fun BluetoothDevice.isThermometerDevice(): Boolean {
+    return name.contains("LYWSD03MMC", ignoreCase = true) ||
+           name.contains("MHO-C401", ignoreCase = true) ||
+           name.contains("CGG1", ignoreCase = true) ||
+           name.contains("CGDK2", ignoreCase = true) ||
+           name.contains("MJWSD05MMC", ignoreCase = true) ||
+           name.startsWith("ATC_")
 }
