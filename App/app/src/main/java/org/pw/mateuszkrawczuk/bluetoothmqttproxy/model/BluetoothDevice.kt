@@ -10,7 +10,15 @@ data class BluetoothDevice(
     val bondState: Int? = null,
     val deviceType: Int? = null,
     val services: List<String> = emptyList(),
-    val manufacturerData: String? = null
+    val manufacturerData: String? = null,
+    val temperature: Double? = null,
+    val humidity: Double? = null,
+    val batteryLevel: Int? = null,
+    val batteryVoltage: Double? = null,
+    val lastUpdateTime: Long = System.currentTimeMillis(),
+    val isThermometer: Boolean = false,
+    val firmwareVersion: String? = null,
+    val advertisingFormat: String? = null
 ) {
     override fun toString(): String {
         return "BluetoothDevice(name='$name', address='$address', isSelected=$isSelected, rssi=$rssi, isDetected=$isDetected)"
@@ -42,6 +50,42 @@ data class BluetoothDevice(
             2 -> "Low Energy" // DEVICE_TYPE_LE
             3 -> "Dual Mode" // DEVICE_TYPE_DUAL
             else -> "Nieznany"
+        }
+    }
+    
+    fun isXiaomiThermometer(): Boolean {
+        return name.contains("LYWSD03MMC", ignoreCase = true) ||
+               name.contains("MHO-C401", ignoreCase = true) ||
+               name.contains("CGG1", ignoreCase = true) ||
+               name.contains("CGDK2", ignoreCase = true) ||
+               name.contains("MJWSD05MMC", ignoreCase = true) ||
+               name.startsWith("ATC_")
+    }
+    
+    fun getTemperatureString(): String {
+        return temperature?.let { "%.1f°C".format(it) } ?: "N/A"
+    }
+    
+    fun getHumidityString(): String {
+        return humidity?.let { "%.1f%%".format(it) } ?: "N/A"
+    }
+    
+    fun getBatteryString(): String {
+        return when {
+            batteryLevel != null -> "$batteryLevel%"
+            batteryVoltage != null -> "%.2fV".format(batteryVoltage)
+            else -> "N/A"
+        }
+    }
+    
+    fun getLastUpdateString(): String {
+        val now = System.currentTimeMillis()
+        val diff = now - lastUpdateTime
+        return when {
+            diff < 60000 -> "Teraz"
+            diff < 3600000 -> "${diff / 60000} min temu"
+            diff < 86400000 -> "${diff / 3600000} godz. temu"
+            else -> "${diff / 86400000} dni temu"
         }
     }
 }
