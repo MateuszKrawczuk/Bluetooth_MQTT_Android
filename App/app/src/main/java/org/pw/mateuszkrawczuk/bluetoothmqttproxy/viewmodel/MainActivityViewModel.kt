@@ -45,6 +45,10 @@ class MainActivityViewModel @Inject constructor(
     val hasPerformedInitialScan = mutableStateOf(false)
     val isAutoScanning = mutableStateOf(false)
     
+    // Pairing state
+    val isPairingDevices = mutableStateOf(false)
+    val pairingProgress = mutableStateOf(0f)
+    
     // Deleguj metody do DeviceManager
     fun startDetection() = deviceManager.startDetection()
     fun stopDetection() = deviceManager.stopDetection()
@@ -105,6 +109,43 @@ class MainActivityViewModel @Inject constructor(
     
     fun clearSaveDevicesSuccess() {
         saveDevicesSuccess.value = false
+    }
+    
+    fun pairSelectedDevices() {
+        viewModelScope.launch {
+            try {
+                isPairingDevices.value = true
+                pairingProgress.value = 0f
+                
+                val selectedDevices = deviceList.filter { it.isSelected }
+                val totalDevices = selectedDevices.size
+                
+                if (totalDevices == 0) {
+                    isPairingDevices.value = false
+                    return@launch
+                }
+                
+                selectedDevices.forEachIndexed { index, device ->
+                    pairDevice(device)
+                    pairingProgress.value = (index + 1).toFloat() / totalDevices.toFloat()
+                    
+                    // Wait a bit between pairing attempts
+                    delay(1000)
+                }
+                
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to pair selected devices")
+            } finally {
+                isPairingDevices.value = false
+                pairingProgress.value = 0f
+            }
+        }
+    }
+    
+    fun clearAllPairingResults() {
+        viewModelScope.launch {
+            deviceManager.clearAllPairingResults()
+        }
     }
     
     override fun onCleared() {

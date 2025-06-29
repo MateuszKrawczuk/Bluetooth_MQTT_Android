@@ -162,6 +162,10 @@ class DeviceManager @Inject constructor(
         _pairingResults.value = updatedResults
     }
     
+    fun clearAllPairingResults() {
+        _pairingResults.value = emptyMap()
+    }
+    
     fun toggleDeviceSelection(device: BluetoothDevice) {
         val index = deviceList.indexOf(device)
         if (index != -1) {
