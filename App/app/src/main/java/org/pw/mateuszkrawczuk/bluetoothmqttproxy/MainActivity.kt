@@ -3,6 +3,7 @@ package org.pw.mateuszkrawczuk.bluetoothmqttproxy
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -43,8 +44,32 @@ class MainActivity : ComponentActivity() {
     
     @Inject
     lateinit var mqttConfigViewModel: MqttConfigViewModel
+    
+    private val navigationStack = mutableListOf<String>()
+    private var currentScreen = mutableStateOf("start")
+    
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        
+        // Initialize navigation stack
+        navigationStack.add("start")
+        
+        // Handle back button press
+        val backCallback = object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (navigationStack.size > 1) {
+                    // Remove current screen from stack
+                    navigationStack.removeLastOrNull()
+                    // Navigate to previous screen
+                    val previousScreen = navigationStack.lastOrNull() ?: "start"
+                    currentScreen.value = previousScreen
+                } else {
+                    // If we're at the start screen, exit the app
+                    finish()
+                }
+            }
+        }
+        onBackPressedDispatcher.addCallback(this, backCallback)
 
         setContent {
             BluetoothMQTTProxyTheme {
@@ -53,9 +78,18 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    Sample(viewModel, mqttConfigViewModel)
+                    Sample(viewModel, mqttConfigViewModel, currentScreen) { newScreen ->
+                        navigateToScreen(newScreen)
+                    }
                 }
             }
+        }
+    }
+    
+    private fun navigateToScreen(screen: String) {
+        if (currentScreen.value != screen) {
+            navigationStack.add(screen)
+            currentScreen.value = screen
         }
     }
 }
@@ -70,8 +104,12 @@ class MainActivity : ComponentActivity() {
  */
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-private fun Sample(mainViewModel: MainActivityViewModel, mqttConfigViewModel: MqttConfigViewModel) {
-    var currentScreen by remember { mutableStateOf("start") }
+private fun Sample(
+    mainViewModel: MainActivityViewModel, 
+    mqttConfigViewModel: MqttConfigViewModel,
+    currentScreen: MutableState<String>,
+    onNavigate: (String) -> Unit
+) {
     var selectedDeviceForDetails by remember { mutableStateOf<BluetoothDevice?>(null) }
     
     val permissions = mutableListOf(
@@ -88,24 +126,24 @@ private fun Sample(mainViewModel: MainActivityViewModel, mqttConfigViewModel: Mq
     }
     val locationPermissionsState = rememberMultiplePermissionsState(permissions)
     
-    when (currentScreen) {
+    when (currentScreen.value) {
         "start" -> {
             StartScreen(
                 onNavigateToDeviceScanner = {
                     if (locationPermissionsState.allPermissionsGranted) {
-                        currentScreen = "scanner"
+                        onNavigate("scanner")
                     } else {
-                        currentScreen = "permissions"
+                        onNavigate("permissions")
                     }
                 },
                 onNavigateToMqttConfig = {
-                    currentScreen = "mqtt_config"
+                    onNavigate("mqtt_config")
                 },
                 onNavigateToSavedDevices = {
                     if (locationPermissionsState.allPermissionsGranted) {
-                        currentScreen = "saved_devices"
+                        onNavigate("saved_devices")
                     } else {
-                        currentScreen = "permissions"
+                        onNavigate("permissions")
                     }
                 }
             )
@@ -115,7 +153,7 @@ private fun Sample(mainViewModel: MainActivityViewModel, mqttConfigViewModel: Mq
             PermissionsScreen(
                 permissionsState = locationPermissionsState,
                 onPermissionsGranted = {
-                    currentScreen = "scanner"
+                    onNavigate("scanner")
                 }
             )
         }
@@ -123,11 +161,11 @@ private fun Sample(mainViewModel: MainActivityViewModel, mqttConfigViewModel: Mq
         "scanner" -> {
             DeviceScannerScreen(
                 viewModel = mainViewModel,
-                onBackClick = { currentScreen = "start" },
-                onNavigateToMqttConfig = { currentScreen = "mqtt_config" },
+                onBackClick = { onNavigate("start") },
+                onNavigateToMqttConfig = { onNavigate("mqtt_config") },
                 onShowDeviceDetails = { device -> 
                     selectedDeviceForDetails = device
-                    currentScreen = "device_details"
+                    onNavigate("device_details")
                 }
             )
         }
@@ -135,15 +173,15 @@ private fun Sample(mainViewModel: MainActivityViewModel, mqttConfigViewModel: Mq
         "mqtt_config" -> {
             MqttConfigScreen(
                 viewModel = mqttConfigViewModel,
-                onBackClick = { currentScreen = "start" }
+                onBackClick = { onNavigate("start") }
             )
         }
         
         "saved_devices" -> {
             SavedDevicesScreen(
                 viewModel = mainViewModel,
-                onBackClick = { currentScreen = "start" },
-                onNavigateToDeviceScanner = { currentScreen = "scanner" }
+                onBackClick = { onNavigate("start") },
+                onNavigateToDeviceScanner = { onNavigate("scanner") }
             )
         }
         
@@ -154,7 +192,7 @@ private fun Sample(mainViewModel: MainActivityViewModel, mqttConfigViewModel: Mq
                     viewModel = mainViewModel,
                     onBackClick = { 
                         selectedDeviceForDetails = null
-                        currentScreen = "scanner" 
+                        onNavigate("scanner") 
                     }
                 )
             }
