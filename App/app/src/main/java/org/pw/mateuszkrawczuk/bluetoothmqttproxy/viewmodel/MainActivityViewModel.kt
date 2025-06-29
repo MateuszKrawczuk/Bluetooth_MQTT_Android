@@ -4,7 +4,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.pw.mateuszkrawczuk.bluetoothmqttproxy.manager.DeviceManager
@@ -46,8 +49,11 @@ class MainActivityViewModel @Inject constructor(
     val isAutoScanning = mutableStateOf(false)
     
     // Pairing state
-    val isPairingDevices = mutableStateOf(false)
-    val pairingProgress = mutableStateOf(0f)
+    private val _isPairingDevices = MutableStateFlow(false)
+    val isPairingDevices: StateFlow<Boolean> = _isPairingDevices.asStateFlow()
+    
+    private val _pairingProgress = MutableStateFlow(0f)
+    val pairingProgress: StateFlow<Float> = _pairingProgress.asStateFlow()
     
     // Deleguj metody do DeviceManager
     fun startDetection() = deviceManager.startDetection()
@@ -112,40 +118,40 @@ class MainActivityViewModel @Inject constructor(
     }
     
     fun pairSelectedDevices() {
+        val selectedDevices = deviceList.filter { it.isSelected && !savedDevices.value.any { saved -> saved.address == it.address } }
+        if (selectedDevices.isEmpty()) return
+        
         viewModelScope.launch {
-            try {
-                isPairingDevices.value = true
-                pairingProgress.value = 0f
+            _isPairingDevices.value = true
+            _pairingProgress.value = 0f
+            
+            selectedDevices.forEachIndexed { index, device ->
+                deviceManager.pairDevice(device, viewModelScope)
                 
-                val selectedDevices = deviceList.filter { it.isSelected }
-                val totalDevices = selectedDevices.size
-                
-                if (totalDevices == 0) {
-                    isPairingDevices.value = false
-                    return@launch
+                // Czekaj na zakończenie parowania tego urządzenia
+                while (pairingDevices.value.contains(device.address)) {
+                    delay(100)
                 }
                 
-                selectedDevices.forEachIndexed { index, device ->
-                    pairDevice(device)
-                    pairingProgress.value = (index + 1).toFloat() / totalDevices.toFloat()
-                    
-                    // Wait a bit between pairing attempts
-                    delay(1000)
-                }
-                
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to pair selected devices")
-            } finally {
-                isPairingDevices.value = false
-                pairingProgress.value = 0f
+                // Aktualizuj progress
+                _pairingProgress.value = (index + 1).toFloat() / selectedDevices.size
+            }
+            
+            _isPairingDevices.value = false
+            
+            // Zapisz pomyślnie sparowane urządzenia
+            val successfullyPaired = selectedDevices.filter { device ->
+                pairingResults.value[device.address] == true
+            }
+            
+            if (successfullyPaired.isNotEmpty()) {
+                deviceRepository.saveSelectedDevices(successfullyPaired)
             }
         }
     }
     
     fun clearAllPairingResults() {
-        viewModelScope.launch {
-            deviceManager.clearAllPairingResults()
-        }
+        deviceManager.clearAllPairingResults()
     }
     
     override fun onCleared() {
