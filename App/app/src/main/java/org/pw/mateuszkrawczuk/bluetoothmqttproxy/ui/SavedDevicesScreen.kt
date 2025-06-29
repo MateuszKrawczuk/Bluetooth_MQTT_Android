@@ -194,109 +194,122 @@ private fun SavedDeviceCard(
                 MaterialTheme.colorScheme.surfaceVariant,
         )
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(
-                modifier = Modifier.weight(1f)
+            // Podstawowe informacje o urządzeniu
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Nazwa: ${device.name}",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    text = "Adres: ${device.address}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(top = 4.dp)
+                Column(
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .padding(end = 4.dp)
-                    ) {
-                        androidx.compose.foundation.Canvas(
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            drawCircle(
-                                color = if (isDetected) Color.Green else Color.Red
-                            )
-                        }
-                    }
                     Text(
-                        text = if (isDetected) "Wykryte" else "Nie wykryte",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (isDetected) Color.Green else Color.Red
+                        text = "Nazwa: ${device.name}",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+                        )
                     )
-
-                    SignalStrengthIndicator(
-                        rssi = device.rssi,
-                        modifier = Modifier.padding(top = 4.dp)
+                    Text(
+                        text = "Adres: ${device.address}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 
-                // Przyciski akcji
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(top = 8.dp)
+                SignalStrengthIndicator(
+                    rssi = device.rssi,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            
+            // Status wykrycia
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier.size(8.dp)
                 ) {
-                    // Przycisk paruj
-                    Button(
-                        onClick = {
-                            if (pairingResult != null) {
-                                onClearPairingResult()
-                            } else {
-                                onPairDevice()
-                            }
-                        },
-                        enabled = !isPairing,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = when (pairingResult) {
-                                true -> MaterialTheme.colorScheme.primary
-                                false -> MaterialTheme.colorScheme.error
-                                null -> MaterialTheme.colorScheme.secondary
-                            }
-                        ),
-                        modifier = Modifier.weight(1f)
+                    androidx.compose.foundation.Canvas(
+                        modifier = Modifier.fillMaxSize()
                     ) {
-                        when {
-                            isPairing -> {
+                        drawCircle(
+                            color = if (isDetected) androidx.compose.ui.graphics.Color.Green 
+                                   else androidx.compose.ui.graphics.Color.Red
+                        )
+                    }
+                }
+                Text(
+                    text = if (isDetected) "Wykryte" else "Nie wykryte",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isDetected) androidx.compose.ui.graphics.Color.Green 
+                           else androidx.compose.ui.graphics.Color.Red
+                )
+            }
+            
+            // Przyciski akcji
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Przycisk paruj/status parowania
+                Button(
+                    onClick = {
+                        if (pairingResult != null) {
+                            onClearPairingResult()
+                        } else {
+                            onPairDevice()
+                        }
+                    },
+                    enabled = !isPairing,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = when (pairingResult) {
+                            true -> MaterialTheme.colorScheme.primary
+                            false -> MaterialTheme.colorScheme.error
+                            null -> MaterialTheme.colorScheme.secondary
+                        }
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    when {
+                        isPairing -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                                 androidx.compose.material3.CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
                                     strokeWidth = 2.dp,
                                     color = MaterialTheme.colorScheme.onSecondary
                                 )
-                                Text(" Parowanie...", modifier = Modifier.padding(start = 4.dp))
+                                Text("Parowanie...")
                             }
-                            pairingResult == true -> Text("Sparowano ✓")
-                            pairingResult == false -> Text("Błąd parowania")
-                            else -> Text("Paruj")
                         }
-                    }
-
-                    OutlinedButton(
-                        onClick = onRemoveDevice,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Usuń")
+                        pairingResult == true -> Text("✓ Sparowano")
+                        pairingResult == false -> Text("✗ Błąd parowania")
+                        else -> Text("Paruj")
                     }
                 }
 
-                org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.components.BluetoothAttributesCard(
-                    device = device,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
+                // Przycisk usuń
+                OutlinedButton(
+                    onClick = onRemoveDevice,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Usuń")
+                }
             }
             
-
+            // Atrybuty Bluetooth
+            org.pw.mateuszkrawczuk.bluetoothmqttproxy.ui.components.BluetoothAttributesCard(
+                device = device,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
