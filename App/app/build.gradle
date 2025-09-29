@@ -79,3 +79,16 @@ dependencies {
     debugImplementation libs.androidx.compose.ui.test.manifest
     debugImplementation libs.androidx.compose.ui.test.junit4
 }
+//Workaround for dependency broken by libx.androidx.compose.bom
+configurations.all {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "androidx.test.ext" && requested.name == "junit") {
+            useVersion("1.2.1")
+        }
+    }
+    resolutionStrategy.eachDependency {
+        if (requested.group == "androidx.test.espresso" && requested.name == "espresso-core") {
+            useVersion("3.6.1")
+        }
+    }
+}
